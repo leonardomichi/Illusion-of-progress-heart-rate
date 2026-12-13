@@ -1,0 +1,141 @@
+% =============================================================================
+% MASL contest - The illusion of progress in my heart rate
+% Compile with pdflatex after running Illusione_progresso.R and crea_figure_slide.R
+% (they create risultati_illusione.RData, the folder fig/ and numeri.tex);
+% the diagram of slide 2 is in schema_validazioni.tex
+% =============================================================================
+\documentclass[11pt,aspectratio=43]{beamer}
+\usepackage{amsmath,amssymb,graphicx,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing}
+
+% ---- course slide style (as in the previous homework slides)
+\definecolor{accent}{HTML}{9C1A47}
+\definecolor{band}{HTML}{E2E8F4}
+\definecolor{hl}{HTML}{E1F1EF}
+\definecolor{rfc}{HTML}{008C82}
+\colorlet{tr}{rfc!40}\colorlet{te}{accent}\colorlet{nu}{black!8}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=black,bg=band}
+\setbeamerfont{frametitle}{size=\normalsize}
+\setbeamertemplate{frametitle}{\nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.4ex,dp=1ex,leftskip=0.3cm,rightskip=0.3cm]{frametitle}
+  \usebeamerfont{frametitle}\insertframetitle\end{beamercolorbox}\vspace{0.4ex}}
+\setbeamercolor{itemize item}{fg=accent}
+\setbeamertemplate{itemize item}{\scriptsize\raise0.3ex\hbox{$\bullet$}}
+\setbeamertemplate{footline}{\hfill\tiny\insertframenumber\,/\,\inserttotalframenumber\hspace{0.3cm}\vspace{0.2cm}}
+\setbeamersize{text margin left=0.6cm,text margin right=0.6cm}
+\newcommand{\rif}[1]{\hfill{\tiny [#1]}}
+\newcommand{\nota}[1]{\colorbox{hl}{\parbox{\dimexpr\textwidth-2\fboxsep}{\centering #1}}}
+\input{numeri}
+
+\begin{document}
+
+% ---------------------------------------------------------------- TITLE
+\begin{frame}[plain,noframenumbering]
+\begin{tikzpicture}[remember picture,overlay]
+\fill[band] (current page.north west) rectangle ([yshift=-0.7cm]current page.north east);
+\node[anchor=west,font=\footnotesize] at ([xshift=0.6cm,yshift=-0.35cm]current page.north west)
+  {Multivariate Analysis and Statistical Learning};
+\end{tikzpicture}
+\centering
+{\LARGE\bfseries\textcolor{accent}{The illusion of progress}}\\[0.25cm]
+{\LARGE\bfseries\textcolor{accent}{in my heart rate}}\\[0.45cm]
+{\normalsize\textcolor{rfc}{Why the best model depends on how you check it}}\\[0.6cm]
+{\color{rfc}\rule{3.2cm}{0.8pt}}\\[0.6cm]
+{\normalsize Leonardo Michi}\\[0.2cm]
+{\footnotesize MSc in Statistics and Data Science, University of Florence}
+\end{frame}
+
+% ---------------------------------------------------------------- SLIDE 1: the question
+\begin{frame}{Which model predicts my heart rate best?}
+\small
+\begin{itemize}\setlength{\itemsep}{0.15ex}
+\item \vNcorse\ outdoor runs of 2026 with the chest strap: \vNfin\ windows of 20 s
+\item \textbf{To predict}: the mean heart rate of each window, from speed now and in the 2 minutes before (the heart lags), grade, minutes from the start, weather temperature
+\item \textbf{Four models}, from simple to complex: a line (speed only), a linear model, $k$ nearest neighbours (KNN), a random forest
+\end{itemize}
+\vspace{0.1ex}
+\centering\includegraphics[width=\textwidth]{fig/corsa_esempio.pdf}
+
+\vspace{0.1ex}
+\nota{Hand (2006): ``the apparent superiority of more sophisticated methods may be something of an illusion''. Is it, for my heart rate?}
+\end{frame}
+
+% ---------------------------------------------------------------- SLIDE 2: theory
+\begin{frame}{Four ways to check a model, four questions \rif{Roberts et al., 2017}}
+\footnotesize
+\centering\input{schema_validazioni}
+
+\vspace{1ex}
+\raggedright
+Model for window $t$ of run $r$ in month $m$: \ $Y_{rt}=f_m(\mathbf{x}_{rt})+u_r+e_{rt}$. \ Error on a new window:
+\[
+\mathrm{E}\bigl[(Y-\hat f)^2\bigr]\approx
+\underbrace{\sigma^2_e}_{\substack{\text{noise in a run}\\ \text{A sees only a part}}}+
+\underbrace{\sigma^2_u}_{\substack{\text{form of the day}\\ \text{added by B}}}+
+\underbrace{\Delta^2_f}_{\substack{\text{change of } f\\ \text{added by C (D: one month)}}}+
+\underbrace{\mathrm{E}\bigl[(f-\hat f)^2\bigr]}_{\substack{\text{model error: the only}\\ \text{term where models differ}}}
+\]
+\nota{Course (Topic 2): a test set is ``independent of the training set and from the same distribution''.\\ Random CV breaks the first condition, my changing heart the second.}
+\end{frame}
+
+% ---------------------------------------------------------------- SLIDE 3: the first illusion
+\begin{frame}{Random CV rewards memory, not prediction}
+\footnotesize
+\centering\includegraphics[width=\textwidth]{fig/rmse_schemi.pdf}
+\raggedright
+\begin{itemize}\setlength{\itemsep}{0.4ex}
+\item \textbf{A}, random CV (and the forest's OOB error): the forest halves the error, \vAfor\ vs \vAlin\ bpm
+\item \textbf{B}, a new run: the ranking turns over (linear \vBlin, forest \vBfor, KNN \vBknn). The linear model cannot memorize and barely moves; the forest's error doubles
+\item \textbf{Why}: \vStessa\% of the 10 nearest neighbours of a window come from its own run (\vCaso\% by chance). Temperature, the same for the whole run, plus the minutes is its fingerprint. Random CV even picks KNN with $k=\vkA$ instead of \vkB
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------- SLIDE 4: the second illusion
+\begin{frame}{In the future every model fails: my heart changed}
+\footnotesize
+\centering\includegraphics[width=\textwidth]{fig/deriva.pdf}
+\raggedright
+\begin{itemize}\setlength{\itemsep}{0.4ex}
+\item \textbf{C}, train on January--June, test on July--December: every model gets worse, from +\vAumline\% (line) to +\vAumfor\% (forest)
+\item At the same easy pace my heart rate fell from \vFCgen\ to \vFCdic\ bpm. The June model does not know it: in November it overestimates by 12 bpm, and \vQuotaDrift\% of its error is this monthly shift
+\item \textbf{D}, retrained every month on the last \vFinestra\ months: the linear model is back to \vDlin\ bpm. Updating helps more than any change of model
+\end{itemize}
+\vspace{0.3ex}
+\nota{The drift (\vDriftRMS\ bpm) swamps the differences among models (under 1 bpm)}
+\end{frame}
+
+% ---------------------------------------------------------------- SLIDE 5: what it shows
+\begin{frame}{What this shows}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{0.8ex}
+\item \textbf{The biggest illusion is in the validation, not in the model}: random CV and the OOB error (``an independent (honest) estimate'', course slides) are honest for independent units, not for windows of the same run
+\item \textbf{Honest is not enough}: leave one run out promised \vBlin\ bpm, the future gave \vClin
+\item \textbf{Updating beats complexity}, as with credit-scoring rules, ``updated every few months'' \rif{Hand, 2006}
+\item \textbf{Beware of proxies} (``so don't make any variable dominant'', Hoadley in Hand, 2006): in January--June temperature stood for the season, \vTempUno\ bpm/$^\circ$C, but \vTempMese\ within the same month
+\item \textbf{Limits}: one runner, one year. A linear trend in time also works (\vTFutLin\ bpm), but it bets that the change goes on
+\item \textbf{My view}: validate a model the way it will be used. For my heart: on new runs, months later, with a model that keeps learning
+\end{itemize}
+\vfill
+\nota{``In times of change, learners inherit the Earth'' (Hoffer, quoted by Hand, 2006)}
+\vspace{0.5ex}
+\end{frame}
+
+% ---------------------------------------------------------------- REFERENCES
+\begin{frame}{References}
+\scriptsize
+\raggedright
+\begin{itemize}\setlength{\itemsep}{0.7ex}
+\item Hand, D. J. (2006). Classifier technology and the illusion of progress. \emph{Statistical Science}, 21(1), 1--14.
+\item Roberts, D. R. et al. (2017). Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. \emph{Ecography}, 40(8), 913--929.
+\item Breiman, L. (2001). Random forests. \emph{Machine Learning}, 45(1), 5--32.
+\item Bates, D., M\"achler, M., Bolker, B. and Walker, S. (2015). Fitting linear mixed-effects models using lme4. \emph{Journal of Statistical Software}, 67(1), 1--48.
+\item Gottard, A. (2026). \emph{Multivariate Analysis and Statistical Learning}: course slides (Topic 2, Overfitting \& resampling procedures; Ensemble tree-based algorithms) and R labs (Lab\_Reg, Lab\_RF). University of Florence.
+\end{itemize}
+\vfill
+{\tiny\textit{Disclaimer}: the LaTeX code of these slides was written with the help of Claude (Anthropic).}
+\vspace{0.5ex}
+\end{frame}
+
+\end{document}
